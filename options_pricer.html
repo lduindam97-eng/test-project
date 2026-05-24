@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Black-76 Options Pricer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #f2f2f7;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 780px;
+      margin: 0 auto;
+      background: #ffffff;
+      min-height: 100vh;
+      padding: 36px 28px 56px;
+    }
+
+    /* ── Toggle ─────────────────────────────────── */
+    .toggle-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 32px;
+    }
+
+    .toggle-btn {
+      padding: 7px 22px;
+      border-radius: 10px;
+      border: 1.5px solid #c7c7cc;
+      background: transparent;
+      color: #8e8e93;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .toggle-btn.active {
+      border-color: #1c1c1e;
+      color: #1c1c1e;
+    }
+
+    /* ── Inputs ─────────────────────────────────── */
+    .input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px 24px;
+      margin-bottom: 28px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .input-group label {
+      font-size: 13px;
+      color: #8e8e93;
+    }
+
+    .input-group input {
+      background: #2c2c2e;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 22px;
+      font-weight: 400;
+      font-family: inherit;
+      width: 100%;
+      outline: none;
+      -moz-appearance: textfield;
+    }
+
+    .input-group input:focus {
+      outline: 2px solid #007aff;
+      outline-offset: 0;
+    }
+
+    .input-group input::-webkit-outer-spin-button,
+    .input-group input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    /* ── Price row ──────────────────────────────── */
+    .price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 36px;
+      padding-left: 2px;
+    }
+
+    .price-label {
+      font-size: 13px;
+      color: #8e8e93;
+    }
+
+    .price-approx {
+      font-size: 14px;
+      color: #8e8e93;
+    }
+
+    .price-value {
+      font-size: 15px;
+      color: #3c3c43;
+      font-weight: 500;
+    }
+
+    /* ── Section header ─────────────────────────── */
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #1c1c1e;
+      margin-bottom: 14px;
+    }
+
+    /* ── Greeks ─────────────────────────────────── */
+    .greeks-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 40px;
+    }
+
+    .greek-card {
+      background: #2c2c2e;
+      border-radius: 16px;
+      padding: 16px 14px 14px;
+    }
+
+    .greek-name {
+      font-size: 13px;
+      color: rgba(235, 235, 245, 0.55);
+      margin-bottom: 8px;
+    }
+
+    .greek-val {
+      font-size: 26px;
+      font-weight: 600;
+      color: #ffffff;
+      margin-bottom: 7px;
+      line-height: 1;
+      letter-spacing: -0.3px;
+    }
+
+    .greek-desc {
+      font-size: 11px;
+      color: rgba(235, 235, 245, 0.4);
+      line-height: 1.4;
+    }
+
+    /* ── Risk table ─────────────────────────────── */
+    .risk-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .risk-cell {
+      padding: 13px 0 11px;
+      border-bottom: 0.5px solid #e5e5ea;
+    }
+
+    .risk-cell:nth-last-child(-n+2) {
+      border-bottom: none;
+    }
+
+    .risk-cell-label {
+      font-size: 13px;
+      color: #8e8e93;
+      margin-bottom: 4px;
+    }
+
+    .risk-cell-value {
+      font-size: 15px;
+      font-weight: 500;
+      color: #1c1c1e;
+    }
+
+    /* ── Responsive ─────────────────────────────── */
+    @media (max-width: 560px) {
+      .app { padding: 24px 16px 48px; }
+      .input-grid { grid-template-columns: 1fr; }
+      .greeks-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Call / Put toggle -->
+  <div class="toggle-row">
+    <button class="toggle-btn active" id="btnCall" onclick="setType('call')">Call</button>
+    <button class="toggle-btn"        id="btnPut"  onclick="setType('put')">Put</button>
+  </div>
+
+  <!-- Inputs -->
+  <div class="input-grid">
+    <div class="input-group">
+      <label>Futures price</label>
+      <input id="iF"    type="number" value="133.50" step="0.01"  oninput="calc()">
+    </div>
+    <div class="input-group">
+      <label>Strike</label>
+      <input id="iK"    type="number" value="134.00" step="0.01"  oninput="calc()">
+    </div>
+    <div class="input-group">
+      <label>DTE (calendar days)</label>
+      <input id="iDTE"  type="number" value="30"     step="1"     oninput="calc()">
+    </div>
+    <div class="input-group">
+      <label>Implied vol (%)</label>
+      <input id="iVol"  type="number" value="5.20"   step="0.01"  oninput="calc()">
+    </div>
+    <div class="input-group">
+      <label>Contract multiplier (€)</label>
+      <input id="iMult" type="number" value="1000"   step="1"     oninput="calc()">
+    </div>
+  </div>
+
+  <!-- Option price -->
+  <div class="price-row">
+    <span class="price-label">% of nominal</span>
+    <span class="price-approx">≈</span>
+    <span class="price-value" id="outPrice">—</span>
+  </div>
+
+  <!-- Greeks -->
+  <div class="section-title">Greeks</div>
+  <div class="greeks-grid">
+    <div class="greek-card">
+      <div class="greek-name">Delta</div>
+      <div class="greek-val"  id="outDelta">—</div>
+      <div class="greek-desc" id="outDeltaSub">—</div>
+    </div>
+    <div class="greek-card">
+      <div class="greek-name">Gamma</div>
+      <div class="greek-val"  id="outGamma">—</div>
+      <div class="greek-desc">Δdelta per 1% futures</div>
+    </div>
+    <div class="greek-card">
+      <div class="greek-name">Vega</div>
+      <div class="greek-val"  id="outVega">—</div>
+      <div class="greek-desc">€ per 1% vol</div>
+    </div>
+    <div class="greek-card">
+      <div class="greek-name">Theta</div>
+      <div class="greek-val"  id="outTheta">—</div>
+      <div class="greek-desc">€ per calendar day</div>
+    </div>
+  </div>
+
+  <!-- Risk / Position Sizing -->
+  <div class="section-title">Risk / Position Sizing</div>
+  <div class="risk-grid">
+    <div class="risk-cell">
+      <div class="risk-cell-label">DV01 (option)</div>
+      <div class="risk-cell-value" id="outDV01">—</div>
+    </div>
+    <div class="risk-cell">
+      <div class="risk-cell-label">Moneyness</div>
+      <div class="risk-cell-value" id="outMoneyness">—</div>
+    </div>
+    <div class="risk-cell">
+      <div class="risk-cell-label">Break-even up</div>
+      <div class="risk-cell-value" id="outBEUp">—</div>
+    </div>
+    <div class="risk-cell">
+      <div class="risk-cell-label">d1</div>
+      <div class="risk-cell-value" id="outD1">—</div>
+    </div>
+    <div class="risk-cell">
+      <div class="risk-cell-label">Break-even down</div>
+      <div class="risk-cell-value" id="outBEDown">—</div>
+    </div>
+    <div class="risk-cell">
+      <div class="risk-cell-label">d2</div>
+      <div class="risk-cell-value" id="outD2">—</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  /* ─── State ──────────────────────────────────────────────────── */
+  let optType = 'call';
+
+  function setType(t) {
+    optType = t;
+    document.getElementById('btnCall').classList.toggle('active', t === 'call');
+    document.getElementById('btnPut' ).classList.toggle('active', t === 'put');
+    calc();
+  }
+
+  /* ─── Maths ──────────────────────────────────────────────────── */
+
+  /**
+   * Standard normal CDF — Abramowitz & Stegun 26.2.17
+   * Max absolute error: 7.5 × 10⁻⁸
+   */
+  function ncdf(x) {
+    const a = [0.319381530, -0.356563782, 1.781477937, -1.821255978, 1.330274429];
+    const k = 1 / (1 + 0.2316419 * Math.abs(x));
+    let poly = 0, ki = k;
+    for (const ai of a) { poly += ai * ki; ki *= k; }
+    const p = 1 - (1 / Math.sqrt(2 * Math.PI)) * Math.exp(-0.5 * x * x) * poly;
+    return x >= 0 ? p : 1 - p;
+  }
+
+  /** Standard normal PDF */
+  function npdf(x) {
+    return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+  }
+
+  /* ─── Black-76 pricer (r = 0) ────────────────────────────────── */
+  function black76(F, K, T, sigma, type) {
+    const sqrtT = Math.sqrt(T);
+    const d1    = (Math.log(F / K) + 0.5 * sigma * sigma * T) / (sigma * sqrtT);
+    const d2    = d1 - sigma * sqrtT;
+
+    const Nd1  = ncdf(d1),  Nd2  = ncdf(d2);
+    const Nmd1 = ncdf(-d1), Nmd2 = ncdf(-d2);
+    const pd1  = npdf(d1);
+
+    const callP = F * Nd1  - K * Nd2;
+    const putP  = K * Nmd2 - F * Nmd1;
+    const price = type === 'call' ? callP : putP;
+    const delta = type === 'call' ? Nd1   : Nd1 - 1;
+
+    /* Gamma: scaled to Δdelta per 1% move in futures */
+    const gamma  = pd1 / (F * sigma * sqrtT);   // raw (per unit F)
+    const gammaD = gamma * F * 0.01;             // Δdelta per 1% of F
+
+    /* Vega: scaled to € per 1 percentage-point of vol, per multiplier */
+    const vega  = F * pd1 * sqrtT;              // raw (per unit sigma, per unit nominal)
+    const vegaD = vega * 0.01;                  // per 1 pp vol, per unit nominal
+
+    /* Theta: scaled to per calendar day, per unit nominal */
+    const thetaAnn = -F * pd1 * sigma / (2 * sqrtT);  // annualised, per unit nominal
+    const thetaDay = thetaAnn / 365;                    // per calendar day
+
+    return { price, callP, putP, delta, gammaD, vegaD, thetaDay, d1, d2 };
+  }
+
+  /* ─── Format helpers ─────────────────────────────────────────── */
+  const fmt  = (n, dp = 2) => Number(n).toLocaleString('en-US',
+      { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const set  = (id, v)     => { const el = document.getElementById(id); if (el) el.textContent = v; };
+
+  /* ─── Main calculation ───────────────────────────────────────── */
+  function calc() {
+    const F    = parseFloat(document.getElementById('iF'   ).value);
+    const K    = parseFloat(document.getElementById('iK'   ).value);
+    const dte  = parseFloat(document.getElementById('iDTE' ).value);
+    const vol  = parseFloat(document.getElementById('iVol' ).value) / 100;
+    const mult = parseFloat(document.getElementById('iMult').value);
+
+    if ([F, K, dte, vol, mult].some(v => !isFinite(v) || v <= 0)) return;
+
+    const T  = dte / 365;
+    const g  = black76(F, K, T, vol, optType);
+
+    /* Price display */
+    const pctNom  = g.price / F * 100;
+    const priceEUR = g.price * mult;
+    set('outPrice', `${fmt(pctNom, 3)}%   ≈   €${fmt(priceEUR, 0)}`);
+
+    /* Greeks */
+    set('outDelta',    fmt(g.delta, 3));
+    set('outDeltaSub', `${fmt(g.delta * 100, 1)}% of 1 future`);
+    set('outGamma',    fmt(g.gammaD, 4));
+    set('outVega',     `€${fmt(g.vegaD * mult, 1)}`);
+    set('outTheta',    `€${fmt(g.thetaDay * mult, 1)}`);
+
+    /* Risk / Position Sizing */
+    // DV01: € change per 0.01 (1 tick) move in futures price
+    const dv01      = Math.abs(g.delta) * mult * 0.01;
+    // Moneyness: (F/K – 1) expressed as %
+    const moneyness = (F / K - 1) * 100;
+    // Break-evens: futures level where P&L = 0 at expiry
+    const beUp      = K + g.callP;   // long call
+    const beDown    = K - g.putP;    // long put
+
+    set('outDV01',      `€${fmt(dv01, 2)}`);
+    set('outMoneyness', `${moneyness >= 0 ? '+' : ''}${fmt(moneyness, 2)}%`);
+    set('outBEUp',      fmt(beUp,  3));
+    set('outBEDown',    fmt(beDown, 3));
+    set('outD1',        fmt(g.d1, 4));
+    set('outD2',        fmt(g.d2, 4));
+  }
+
+  /* Run on load */
+  calc();
+</script>
+</body>
+</html>
